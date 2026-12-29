@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f6b3a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Hostel samayal planner</title>
+<style>
+/* layout: header, live search, meal tiers, dish tiles, shopping list. Theme: steel tiffin box on banana leaf */
+:root{--bg:#eef3ec;--card:#fff;--fg:#14271b;--mute:#566a5c;--line:#c9d6cb;--leaf:#1f6b3a;--on:#fff;--hi:#ffcf4a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1711;--card:#18251c;--fg:#e9f2ea;--mute:#9fb3a5;--line:#2f4336;--leaf:#6fd394;--on:#08160d;--hi:#d9a92a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1711;--card:#18251c;--fg:#e9f2ea;--mute:#9fb3a5;--line:#2f4336;--leaf:#6fd394;--on:#08160d;--hi:#d9a92a;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:600px;margin:auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{margin:0;font-size:24px;line-height:1.2}h2{font-size:17px;margin:20px 0 8px}p{margin:6px 0;color:var(--mute)}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--leaf);color:var(--on);border-color:var(--leaf)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.top{justify-content:space-between}
+#q{width:100%;box-sizing:border-box;background:var(--card);border:2px solid var(--leaf);border-radius:14px;padding:12px 14px;margin:12px 0 8px}
+#dishes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+#dishes button{border-radius:16px;padding:10px;line-height:1.3}
+#dishes span{display:block;font-size:34px}
+.plate{background:var(--hi);color:#241a00;border-radius:20px;padding:16px;margin-top:20px;display:flex;gap:14px;align-items:center}
+.plate span{font-size:52px}.plate h2{margin:0}
+.item{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:8px}
+.pic{font-size:30px;width:48px;height:48px;display:grid;place-items:center;background:var(--bg);border-radius:50%;flex:none}
+.item div{flex:1;min-width:0}.item small{display:block;color:var(--mute)}
+.item input[type=number]{width:62px;background:transparent;border:1px solid var(--line);border-radius:8px;padding:4px}
+.item input[type=checkbox]{width:20px;height:20px;accent-color:var(--leaf)}
+.done b{text-decoration:line-through;color:var(--mute)}
+.total{font-size:18px;font-weight:700;margin:12px 0}
+.day{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px}.day button{display:block;width:100%;text-align:left;border-radius:8px;margin-top:6px}.day.sun{border:2px solid var(--hi)}
+</style>
+</head>
+<body style="margin:0">
+<main>
+<div class="row top"><h1>🍱 Hostel Tiffin Box</h1><div class="row"><button id="ta">தமிழ்</button><button id="en">English</button></div></div>
+<input id="q" autocomplete="off">
+<div class="row" id="tiers"></div>
+<p id="status" role="status"></p>
+<div id="dishes"></div>
+<button id="ask" hidden></button>
+<div class="plate"><span id="icon"></span><div><h2 id="name"></h2><div id="meal"></div></div></div>
+<div class="row" style="margin-top:12px"><b id="people"></b><button id="minus">−</button><input id="n" type="number" inputmode="numeric" min="500" max="1500" value="500" style="width:90px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px"><button id="plus">+</button></div>
+<div class="total" id="total" aria-live="polite"></div>
+<h2 id="h3"></h2>
+<p><button id="low" type="button"></button></p>
+<div class="row"><button id="prev">‹</button><strong id="range"></strong><button id="next">›</button></div>
+<div id="week"></div>
+<div class="total" id="wtotal"></div>
+<h2 id="h1"></h2><p id="hint"></p>
+<div id="list"></div>
+<h2 id="h2"></h2><ol id="steps"></ol>
+</main>
+<script>
+// [tamil, english, picture, unit, pack size, pack price (estimate)]
+const I={poha:["அவல்","Flattened rice","🥣","g",500,35],semiya:["சேமியா","Vermicelli","🍜","g",500,40],ragi:["ராகி மாவு","Ragi flour","🌾","g",500,35],maida:["மைதா","Maida","🌾","g",500,28],riceflour:["அரிசி மாவு","Rice flour","🌾","g",500,32],besan:["கடலை மாவு","Gram flour","🌾","g",500,55],green:["பச்சைப்பயறு","Green gram","🫛","g",500,65],rajma:["ராஜ்மா","Kidney beans","🫘","g",500,80],paneer:["பனீர்","Paneer","🧀","g",200,90],coconut:["தேங்காய்","Coconut","🥥","g",400,35],tamarind:["புளி","Tamarind","🟤","g",200,40],greens:["கீரை","Greens","🥬","g",250,15],cabbage:["முட்டைக்கோஸ்","Cabbage","🥬","g",1000,30],brinjal:["கத்தரிக்காய்","Brinjal","🍆","g",500,25],milk:["பால்","Milk","🥛","ml",500,28],sugar:["சர்க்கரை","Sugar","🍬","g",1000,48],jaggery:["வெல்லம்","Jaggery","🟫","g",500,40],fish:["மீன்","Fish","🐟","g",1000,220],mutton:["ஆட்டிறைச்சி","Mutton","🍖","g",1000,800],chicken:["சிக்கன்","Chicken","🍗","g",1000,240],masala:["மசாலாத்தூள்","Masala powder","🌶️","g",100,70],atta:["கோதுமை மாவு","Wheat flour","🌾","g",500,30],dal:["துவரம் பருப்பு","Toor dal","🫘","g",250,40],rice:["அரிசி","Rice","🍚","g",1000,60],onion:["வெங்காயம்","Onion","🧅","g",500,20],tom:["தக்காளி","Tomato","🍅","g",500,20],oil:["எண்ணெய்","Cooking oil","🫗","ml",500,80],salt:["உப்பு","Salt","🧂","g",1000,28],chil:["மிளகாய்த்தூள்","Chilli powder","🌶️","g",100,40],veg:["காய்கறிகள்","Mixed vegetables","🥕","g",500,35],rava:["ரவை","Semolina","🥣","g",500,35],peanut:["வேர்க்கடலை","Peanuts","🥜","g",200,35],lemon:["எலுமிச்சை","Lemon","🍋","pc",1,6],curd:["தயிர்","Curd","🥛","g",400,35],egg:["முட்டை","Egg","🥚","pc",1,7],chana:["கொண்டைக்கடலை","Chickpeas","🫘","g",500,60],irice:["இட்லி அரிசி","Idli rice","🍚","g",1000,55],urad:["உளுந்து","Urad dal","⚪","g",250,45],mdal:["பாசிப்பருப்பு","Moong dal","🫛","g",250,40],potato:["உருளைக்கிழங்கு","Potato","🥔","g",500,25],garlic:["பூண்டு","Garlic","🧄","g",100,25]};
+// meals: B breakfast, L lunch, D dinner
+const D=[
+["சப்பாத்தி + பருப்பு","Chapati with dal","🫓","BD",{atta:100,dal:40,onion:50,tom:50,oil:10,salt:5,chil:2},["மாவு பிசைந்து 15 நிமிடம் ஊற வையுங்கள்.","பருப்பு, தக்காளியை குக்கரில் 3 விசில் வேக வையுங்கள்.","வெங்காயம் வதக்கி பருப்பில் சேருங்கள்.","சப்பாத்தி சுட்டு எடுங்கள்."],["Knead the dough and rest it 15 minutes.","Pressure cook dal and tomato for 3 whistles.","Fry onion and add it to the dal.","Roll and cook the chapatis."],"Chapathi + paruppu"],
+["சப்பாத்தி + கொண்டைக்கடலை","Chapati with chickpea curry","🫓","D",{atta:100,chana:50,onion:60,tom:60,oil:10,salt:5,chil:2},["கடலையை 8 மணி நேரம் ஊற வையுங்கள்.","குக்கரில் 5 விசில் வேக வையுங்கள்.","வெங்காயம், தக்காளி வதக்கி கடலை சேர்த்து கொதிக்க விடுங்கள்.","சப்பாத்தி சுட்டு பரிமாறுங்கள்."],["Soak chickpeas for 8 hours.","Pressure cook for 5 whistles.","Fry onion and tomato, add chickpeas and simmer.","Cook chapatis and serve."],"Chapathi + chana"],
+["இட்லி","Idli","⚪","B",{irice:60,urad:20,salt:3},["அரிசி, உளுந்தை 5 மணி நேரம் ஊற வையுங்கள்.","அரைத்து இரவு முழுவதும் புளிக்க வையுங்கள்.","12 நிமிடம் ஆவியில் வேக வையுங்கள்."],["Soak rice and urad dal for 5 hours.","Grind and ferment overnight.","Steam for 12 minutes."],"Idli"],
+["தோசை","Dosa","🥞","BD",{irice:70,urad:20,salt:3,oil:10},["அரிசி, உளுந்தை ஊற வைத்து அரையுங்கள்.","8 மணி நேரம் புளிக்க வையுங்கள்.","தவாவில் மெல்லியதாக ஊற்றி சுடுங்கள்."],["Soak and grind rice and urad dal.","Ferment for 8 hours.","Spread thin on a hot pan and cook."],"Dosa"],
+["வெண் பொங்கல்","Ven pongal","🍛","B",{rice:60,mdal:30,oil:10,salt:4},["பருப்பை லேசாக வறுங்கள்.","4 பங்கு தண்ணீர் சேர்த்து 4 விசில் வேக வையுங்கள்.","மிளகு, சீரகம் இருந்தால் தாளித்துப் போடுங்கள்."],["Lightly roast the dal.","Cook with 4 parts water for 4 whistles.","Temper with pepper and cumin if you have them."],"Ven pongal"],
+["காய்கறி உப்புமா","Vegetable upma","🥣","BD",{rava:80,veg:80,onion:40,oil:10,salt:4},["ரவையை வறுங்கள்.","வெங்காயம், காய்கறி வதக்குங்கள்.","2.5 பங்கு தண்ணீர் கொதித்ததும் ரவை சேருங்கள்."],["Roast the semolina.","Fry onion and vegetables.","Add 2.5 parts water, boil, stir in semolina."],"Kaaikari upma"],
+["சாம்பார் சாதம்","Sambar rice","🍲","L",{rice:90,dal:30,veg:100,onion:40,tom:40,oil:7,salt:5,chil:3},["அரிசி, பருப்பைக் கழுவுங்கள்.","காய்கறி, பொடிகளை குக்கரில் சேருங்கள்.","3 பங்கு தண்ணீர் சேர்த்து 4 விசில் வேக வையுங்கள்."],["Wash rice and dal.","Add vegetables and spices to the cooker.","Add 3 parts water, cook for 4 whistles."],"Sambar saadham"],
+["எலுமிச்சை சாதம்","Lemon rice","🍋","L",{rice:100,peanut:30,lemon:1,oil:10,salt:4},["சாதம் வடித்து ஆற வையுங்கள்.","எண்ணெயில் வேர்க்கடலை தாளியுங்கள்.","உப்பு, எலுமிச்சைச் சாறு சேர்த்துக் கலக்குங்கள்."],["Cook rice and let it cool.","Fry peanuts in oil.","Mix in salt and lemon juice."],"Elumichai saadham"],
+["முட்டை சாதம்","Egg rice","🍳","LD",{rice:90,egg:2,onion:50,tom:40,oil:10,salt:4,chil:2},["சாதம் வடித்து வையுங்கள்.","வெங்காயம், தக்காளி வதக்குங்கள்.","முட்டை ஊற்றி வெந்ததும் சாதம் கலக்குங்கள்."],["Cook the rice.","Fry onion and tomato.","Add eggs, cook, then mix in rice."],"Muttai saadham"],
+["தயிர் சாதம்","Curd rice","🥛","LD",{rice:90,curd:150,salt:3},["சாதத்தைக் குழைய வேக வையுங்கள்.","ஆறியதும் தயிர், உப்பு சேர்த்துக் கலக்குங்கள்."],["Cook the rice soft.","Cool, then mix in curd and salt."],"Thayir saadham"],
+["உருளை பொரியல் + சப்பாத்தி","Potato fry with chapati","🥔","LD",{atta:100,potato:120,onion:40,oil:15,salt:4,chil:2},["மாவு பிசைந்து வையுங்கள்.","உருளையை நறுக்கி பொடி போட்டு வதக்குங்கள்.","சப்பாத்தி சுட்டு எடுங்கள்."],["Knead the dough.","Chop potato and fry with spices.","Cook the chapatis."],"Urulai poriyal + chapathi"],
+["பூண்டு சாதம்","Garlic rice","🧄","LD",{rice:90,garlic:15,onion:30,oil:10,salt:4,chil:1},["சாதம் வடியுங்கள்.","பூண்டு, வெங்காயம் வதக்குங்கள்.","உப்பு, பொடி, சாதம் சேர்த்துக் கலக்குங்கள்."],["Cook the rice.","Fry garlic and onion.","Mix in salt, spice and rice."],"Poondu saadham"],
+["சிக்கன் பிரியாணி","Chicken biryani","🍗","L",{rice:100,chicken:150,onion:60,tom:40,curd:30,oil:20,masala:5,salt:5},["சிக்கனை தயிர், மசாலாவில் ஊற வையுங்கள்.","வெங்காயம், தக்காளி வதக்கி சிக்கன் சேர்த்து வேக வையுங்கள்.","அரிசி, தண்ணீர் சேர்த்து தம் போடுங்கள்."],["Marinate chicken in curd and masala.","Fry onion and tomato, add chicken and cook.","Add rice and water, then cook on dum."],"chicken biryani"],
+["சிக்கன் குழம்பு சாதம்","Chicken curry rice","🍛","L",{rice:100,chicken:150,onion:60,tom:50,oil:15,masala:6,salt:5},["வெங்காயம், தக்காளி, மசாலா வதக்குங்கள்.","சிக்கன், தண்ணீர் சேர்த்து முழுமையாக வேக வையுங்கள்.","சாதத்துடன் பரிமாறுங்கள்."],["Fry onion, tomato and masala.","Add chicken and water and cook through.","Serve with rice."],"chicken kuzhambu saadham"],
+["சிக்கன் ஃப்ரைட் ரைஸ்","Chicken fried rice","🍚","L",{rice:100,chicken:100,egg:1,veg:40,onion:30,oil:15,masala:3,salt:4},["சாதம் வடித்து ஆற வையுங்கள்.","சிக்கனை முழுமையாக வேக வையுங்கள்.","காய்கறி, முட்டை, சிக்கன், சாதம் சேர்த்துக் கிளறுங்கள்."],["Cook rice and cool it.","Cook the chicken through.","Toss vegetables, egg, chicken and rice."],"chicken fried rice"],
+["அவல் உப்புமா","Poha","🥣","BS",{poha:80,onion:40,peanut:10,oil:8,salt:3},["அவலை அலசுங்கள்","வெங்காயம், கடலை தாளியுங்கள்","அவல், உப்பு சேர்த்துக் கிளறுங்கள்"],["Rinse the poha","Fry onion and peanuts","Add poha and salt, then toss"],"aval upma"],
+["சேமியா உப்புமா","Semiya upma","🍜","BD",{semiya:80,veg:60,onion:40,oil:10,salt:4},["சேமியாவை வறுங்கள்","காய்கறி வதக்குங்கள்","தண்ணீர் கொதித்ததும் சேமியா சேருங்கள்"],["Roast vermicelli","Fry vegetables","Add water, boil and add vermicelli"],"semiya"],
+["ராகி களி","Ragi kali","🟤","BD",{ragi:100,rice:10,salt:3},["அரிசியை வேக வையுங்கள்","ராகி மாவு சேர்த்துக் கிளறுங்கள்","உருண்டை பிடியுங்கள்"],["Cook the rice","Stir in ragi flour","Shape into balls"],"ragi kali"],
+["பூரி + உருளை மசாலா","Poori masala","🫓","B",{atta:100,potato:120,onion:50,oil:30,salt:5},["மாவு பிசையுங்கள்","உருளை மசாலா செய்யுங்கள்","பூரி பொரியுங்கள்"],["Knead dough","Make potato masala","Deep fry pooris"],"poori puri"],
+["பருப்பு அடை","Adai","🥞","BD",{irice:60,dal:20,mdal:20,onion:30,oil:10,salt:3},["அரிசி, பருப்பை ஊற வையுங்கள்","அரைத்து வெங்காயம் சேருங்கள்","தவாவில் சுடுங்கள்"],["Soak rice and dals","Grind and add onion","Cook on a pan"],"adai"],
+["பயறு சுண்டல்","Green gram sundal","🫛","S",{green:60,onion:20,coconut:20,oil:5,salt:3},["பயறை ஊற வைத்து வேக வையுங்கள்","தாளியுங்கள்","தேங்காய் சேருங்கள்"],["Soak and boil green gram","Temper","Add coconut"],"sundal"],
+["வெஜ் பிரியாணி","Veg biryani","🍛","L",{rice:100,veg:120,onion:50,tom:40,curd:30,oil:15,masala:4,salt:5},["வெங்காயம், மசாலா வதக்குங்கள்","காய்கறி, தயிர் சேருங்கள்","அரிசி சேர்த்து வேக வையுங்கள்"],["Fry onion and masala","Add vegetables and curd","Add rice and cook"],"veg biryani"],
+["தக்காளி சாதம்","Tomato rice","🍅","LD",{rice:100,tom:100,onion:40,oil:10,chil:2,salt:4},["வெங்காயம் வதக்குங்கள்","தக்காளி, பொடி சேருங்கள்","சாதம் கலக்குங்கள்"],["Fry onion","Add tomato and chilli","Mix in rice"],"tomato thakkali saadham"],
+["புளியோதரை","Tamarind rice","🍚","L",{rice:100,tamarind:20,peanut:20,oil:15,chil:3,salt:5},["புளிக்கரைசல் தயாரியுங்கள்","எண்ணெயில் கொதிக்க வையுங்கள்","சாதத்தில் கலக்குங்கள்"],["Make tamarind extract","Simmer in oil with spices","Mix with rice"],"puliyodharai puli saadham"],
+["தேங்காய் சாதம்","Coconut rice","🥥","L",{rice:100,coconut:50,peanut:10,oil:8,salt:4},["சாதம் வடியுங்கள்","தேங்காய் வதக்குங்கள்","கலக்குங்கள்"],["Cook rice","Fry coconut","Mix together"],"thengai saadham"],
+["ரசம் சாதம்","Rasam rice","🍲","LD",{rice:90,dal:10,tom:40,tamarind:8,oil:4,chil:2,salt:5},["பருப்பு வேக வையுங்கள்","புளி, தக்காளி, பொடி கொதிக்க விடுங்கள்","சாதத்துடன் பரிமாறுங்கள்"],["Cook dal","Boil tamarind, tomato and spice","Serve with rice"],"rasam"],
+["கீரை கூட்டு சாதம்","Greens dal rice","🥬","L",{rice:90,greens:80,mdal:30,coconut:15,oil:5,salt:4},["கீரையைக் கழுவி நறுக்குங்கள்","பருப்புடன் வேக வையுங்கள்","தேங்காய் சேர்த்துப் பரிமாறுங்கள்"],["Wash and chop greens","Cook with dal","Add coconut and serve"],"keerai kootu"],
+["வத்தக்குழம்பு சாதம்","Vatha kuzhambu rice","🍆","L",{rice:100,brinjal:60,tamarind:20,onion:30,oil:15,chil:5,salt:5},["வெங்காயம், கத்தரிக்காய் வதக்குங்கள்","புளி, பொடி சேர்த்துக் கொதிக்க விடுங்கள்","சாதத்துடன் பரிமாறுங்கள்"],["Fry onion and brinjal","Add tamarind and spice, simmer","Serve with rice"],"vatha kuzhambu"],
+["ராஜ்மா சாதம்","Rajma rice","🫘","LD",{rice:90,rajma:50,onion:50,tom:60,oil:10,masala:4,salt:5},["ராஜ்மாவை 8 மணி நேரம் ஊற வையுங்கள்","குக்கரில் வேக வையுங்கள்","மசாலாவுடன் கொதிக்க விடுங்கள்"],["Soak rajma 8 hours","Pressure cook","Simmer with masala"],"rajma"],
+["பனீர் கிரேவி + சப்பாத்தி","Paneer with chapati","🧀","D",{atta:100,paneer:80,onion:60,tom:60,oil:15,masala:4,salt:4},["மாவு பிசையுங்கள்","பனீர் கிரேவி செய்யுங்கள்","சப்பாத்தி சுடுங்கள்"],["Knead dough","Make paneer gravy","Cook chapatis"],"paneer"],
+["கோஸ் பொரியல் + சப்பாத்தி","Cabbage fry with chapati","🥬","D",{atta:100,cabbage:100,mdal:10,oil:10,salt:4},["மாவு பிசையுங்கள்","கோஸ் பொரியல் செய்யுங்கள்","சப்பாத்தி சுடுங்கள்"],["Knead dough","Stir fry cabbage","Cook chapatis"],"cabbage kose"],
+["அரிசி கஞ்சி","Rice porridge","🥣","D",{rice:60,mdal:15,salt:3},["அரிசி, பருப்பு கழுவுங்கள்","அதிக தண்ணீரில் குழைய வேக வையுங்கள்","உப்பு சேருங்கள்"],["Wash rice and dal","Cook soft in plenty of water","Add salt"],"kanji"],
+["வெங்காய பக்கோடா","Onion pakoda","🧅","S",{besan:50,onion:60,oil:25,chil:2,salt:2},["மாவு, வெங்காயம் பிசையுங்கள்","எண்ணெய் சூடாக்குங்கள்","பொரித்து எடுங்கள்"],["Mix flour and onion","Heat oil","Fry until crisp"],"pakoda bajji"],
+["ராகி பால் கூழ்","Ragi milk porridge","🥛","BS",{ragi:30,milk:150,jaggery:20},["ராகி மாவைக் கரையுங்கள்","கொதிக்க வைத்துக் கிளறுங்கள்","பால், வெல்லம் சேருங்கள்"],["Mix ragi in water","Boil while stirring","Add milk and jaggery"],"ragi koozh"],
+["சேமியா பாயசம்","Semiya payasam","🍮","S",{semiya:25,milk:120,sugar:30},["சேமியா வறுங்கள்","பாலில் வேக வையுங்கள்","சர்க்கரை சேருங்கள்"],["Roast vermicelli","Cook in milk","Add sugar"],"payasam"],
+["கேசரி","Rava kesari","🍮","S",{rava:40,sugar:40,oil:10},["ரவை வறுங்கள்","தண்ணீரில் வேக வையுங்கள்","சர்க்கரை சேர்த்துக் கிளறுங்கள்"],["Roast semolina","Cook in water","Add sugar and stir"],"kesari sweet"],
+["முட்டை குழம்பு சாதம்","Egg curry rice","🥚","LD",{rice:100,egg:2,onion:50,tom:50,oil:10,masala:4,salt:5},["முட்டையை அவியுங்கள்","குழம்பு செய்யுங்கள்","சாதத்துடன் பரிமாறுங்கள்"],["Boil eggs","Make the curry","Serve with rice"],"muttai kuzhambu"],
+["ஆம்லெட் + சாதம் + ரசம்","Omelette rasam rice","🍳","LD",{rice:90,egg:2,tom:40,tamarind:8,onion:20,oil:10,salt:4},["ரசம் வையுங்கள்","ஆம்லெட் போடுங்கள்","சாதத்துடன் பரிமாறுங்கள்"],["Make rasam","Make omelette","Serve with rice"],"omelette"],
+["மீன் குழம்பு சாதம்","Fish curry rice","🐟","L",{rice:100,fish:120,onion:40,tom:50,tamarind:15,oil:15,masala:6,salt:5},["புளிக்குழம்பு வையுங்கள்","மீன் சேர்த்து முழுமையாக வேக வையுங்கள்","சாதத்துடன் பரிமாறுங்கள்"],["Make tamarind gravy","Add fish and cook through","Serve with rice"],"meen kuzhambu"],
+["மட்டன் பிரியாணி","Mutton biryani","🍖","L",{rice:100,mutton:120,onion:60,tom:40,curd:30,oil:20,masala:6,salt:5},["மட்டனை மசாலாவில் ஊற வையுங்கள்","முழுமையாக வேக வையுங்கள்","அரிசி சேர்த்து தம் போடுங்கள்"],["Marinate mutton","Cook it fully","Add rice and cook on dum"],"mutton biryani"]];
+// meal slot rules
+for(const x of D){const e=x[1];
+ if(x[3].includes("S")){x[3]=/^(Poha|Ragi milk porridge)$/.test(e)?"BS":"S"}
+ else if(/rice|biryani/i.test(e)&&e!=="Rice porridge")x[3]="L";
+ else if(/chapati|porridge|Ragi kali/i.test(e))x[3]="D";
+ else if(/^(Idli|Dosa|Adai)$/.test(e))x[3]="BD";
+ else x[3]="B";
+}
+const T={ta:{menu:"வார உணவுப் பட்டியல்",nv:"அசைவம்",low:"குறைந்த செலவு",pp:"ஒருவருக்கு ஒரு நாள்",wk:"இந்த வாரப் பொருட்கள் செலவு",ph:"உணவின் பெயரை டைப் செய்யுங்கள்",all:"எல்லாம்",B:"காலை",L:"மதியம்",D:"இரவு",S:"சிற்றுண்டி",people:"எத்தனை பேர்? (500–1500)",total:"மொத்தச் செலவு (முழு பாக்கெட்)",used:"இந்தச் சமையலுக்கு மட்டும்",list:"வாங்க வேண்டிய பொருட்கள்",hint:"ஏற்கனவே இருப்பதை டிக் செய்யுங்கள். விலை மாறினால் மாற்றுங்கள்.",steps:"செய்முறை",need:"தேவை",found:"உணவுகள் கிடைத்தன",none:"இந்த உணவு பட்டியலில் இல்லை.",ask:"Claude-இடம் கேட்கலாம்",wait:"கொஞ்சம் காத்திருங்கள்...",fail:"பட்டியல் வரவில்லை. மீண்டும் முயலுங்கள்."},
+en:{menu:"Weekly menu",nv:"Non-veg",low:"Low budget",pp:"Per person per day",wk:"Ingredient cost this week",ph:"Type a dish name (eg: id, cha, rice)",all:"All",B:"Breakfast",L:"Lunch",D:"Dinner",S:"Snacks",people:"How many people? (500–1500)",total:"To pay at shop (full packs)",used:"Cost of what you cook",list:"Shopping list",hint:"Tick what you already have. Edit any price.",steps:"How to cook",need:"Need",found:"dishes found",none:"That dish is not in the list.",ask:"Ask Claude for it",wait:"Thinking, please wait...",fail:"Could not make the list. Try again."}};
+let lang="ta",meal="",d=0,n=500,sample=null;
+const have=new Set(),price={};
+const $=id=>document.getElementById(id);
+const el=(t,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;return e};
+const t=k=>T[lang][k],L=()=>lang==="ta"?0:1;
+const meals=c=>[...c].map(x=>({B:"🌅",L:"☀️",D:"🌙",S:"🍪"})[x]+" "+t(x)).join("  ");
+const norm=s=>s.toLowerCase().replace(/chapp?ati|chapp?athi/g,"chapathi").replace(/idly/g,"idli").replace(/dosai/g,"dosa").replace(/sadh?am/g,"saadham").trim();
+function matches(){const q=norm($("q").value);return D.map((x,i)=>i).filter(i=>(!meal||D[i][3].includes(meal))&&(!q||norm(D[i][0]+" | "+D[i][1]+" | "+(D[i][7]||"")).includes(q)))}
+function tiles(){
+ const m=matches();$("dishes").textContent="";
+ m.forEach(i=>{const b=el("button");b.type="button";b.setAttribute("aria-pressed",i===d);b.append(el("span",D[i][2]),D[i][L()]);b.onclick=()=>{d=i;show();tiles()};$("dishes").append(b)});
+ const q=$("q").value.trim();
+ $("status").textContent=!m.length?t("none"):q?m.length+" "+t("found"):"";
+ $("ask").hidden=!(sample&&q.length>2&&!m.length);$("ask").textContent=t("ask")+": "+q;
+}
+const rows=()=>Object.entries(D[d][4]).map(([k,q])=>{const [ta,en,pic,u,size,def]=I[k],p=price[k]??def,need=q*n,packs=Math.ceil(need/size);return{k,name:[ta,en][L()],pic,u,size,p,need,packs,buy:have.has(k)?0:packs*p,use:need/size*p}});
+function totals(){week();const r=rows();$("total").textContent=t("total")+": ₹"+Math.round(r.reduce((s,x)=>s+x.buy,0))+" · "+t("used")+": ₹"+Math.round(r.reduce((s,x)=>s+x.use,0))}
+function show(){
+ const x=D[d];$("icon").textContent=x[2];$("name").textContent=x[L()];$("meal").textContent=meals(x[3]);$("n").value=n;
+ $("list").textContent="";
+ for(const r of rows()){
+  const row=el("div");row.className="item"+(have.has(r.k)?" done":"");
+  const pic=el("span",r.pic);pic.className="pic";
+  const m=el("div"),unit=r.u==="pc"?"":" "+r.u;const big=r.u==="g"?[1000,"kg"]:r.u==="ml"?[1000,"L"]:[1,""],f=v=>+(v/big[0]).toFixed(2)+" "+big[1];m.append(el("b",r.name),el("small",t("need")+" "+f(r.need)+" · "+r.packs+" × "+f(r.size)+(lang==="ta"?" பாக்கெட்":" pack")));
+  const p=el("input");p.type="number";p.min=0;p.value=r.p;p.setAttribute("aria-label",r.name+" ₹");p.oninput=()=>{const v=parseFloat(p.value);if(v>=0){price[r.k]=v;totals()}};
+  const c=el("input");c.type="checkbox";c.checked=have.has(r.k);c.setAttribute("aria-label",r.name+" ✓");c.onchange=()=>{c.checked?have.add(r.k):have.delete(r.k);row.classList.toggle("done",c.checked);totals()};
+  row.append(pic,m,el("span","₹"),p,c);$("list").append(row);
+ }
+ $("steps").textContent="";x[5+L()].forEach(s=>$("steps").append(el("li",s)));totals();
+}
+let wk=0,low=true;
+// low budget: only the cheapest dishes of each meal, egg instead of chicken on Sunday
+const cheap=(a,k)=>[...a].sort((x,y)=>cost(x)-cost(y)).slice(0,k);
+const nonveg=x=>["egg","chicken","fish","mutton"].some(k=>k in x[4]);
+const pool=m=>D.map((x,i)=>i).filter(i=>D[i][3].includes(m)&&!nonveg(D[i]));
+const PB=pool("B"),PL=pool("L"),PD=pool("D"),NV=D.map((x,i)=>i).filter(i=>nonveg(D[i])&&D[i][3].includes("L"));
+function plan(date){
+ const m=date.getFullYear()*12+date.getMonth(),dow=(date.getDay()+6)%7,w=Math.floor((date.getDate()-1)/7);
+ const pb=low?cheap(PB,7):PB,pl=low?cheap(PL,7):PL,pd=low?cheap(PD,7):PD;
+ const pick=(a,x)=>a[x%a.length],b=pick(pb,dow+w*2+m);
+ let dn=pick(pd,dow+w+m+2);if(dn===b)dn=pick(pd,dow+w+m+3);
+ return[b,date.getDay()===0?(low?8:pick(NV,w+m)):pick(pl,dow+w+m),dn];
+}
+function days(){const a=new Date();a.setHours(12,0,0,0);a.setDate(a.getDate()-(a.getDay()+6)%7+wk*7);return[0,1,2,3,4,5,6].map(i=>{const x=new Date(a);x.setDate(a.getDate()+i);return x})}
+const cost=i=>Object.entries(D[i][4]).reduce((s,[k,q])=>s+q*n/I[k][4]*(price[k]??I[k][5]),0);
+function week(){
+ $("low").textContent="💰 "+t("low");$("low").setAttribute("aria-pressed",low);
+ const loc=lang==="ta"?"ta-IN":"en-IN",f=x=>x.toLocaleDateString(loc,{day:"numeric",month:"short"}),list=days();
+ $("range").textContent=f(list[0])+" – "+f(list[6]);$("week").textContent="";let sum=0;
+ for(const x of list){
+  const box=el("div");box.className="day"+(x.getDay()===0?" sun":"");
+  box.append(el("b",x.toLocaleDateString(loc,{weekday:"long",day:"numeric",month:"short"})+(x.getDay()===0?" · 🍗 "+t("nv"):"")));
+  plan(x).forEach((i,j)=>{sum+=cost(i);const b=el("button",["🌅","☀️","🌙"][j]+" "+t("BLD"[j])+": "+D[i][L()]);b.type="button";b.onclick=()=>{d=i;show();tiles();$("name").scrollIntoView({behavior:"smooth",block:"center"})};box.append(b)});
+  $("week").append(box);
+ }
+ $("wtotal").textContent=t("wk")+": ₹"+Math.round(sum).toLocaleString("en-IN")+" · "+t("pp")+": ₹"+Math.round(sum/n/7);
+}
+$("low").onclick=()=>{low=!low;week()};
+$("prev").onclick=()=>{wk--;week()};$("next").onclick=()=>{wk++;week()};
+function draw(){
+ $("h3").textContent=t("menu");
+ document.documentElement.lang=lang==="en"?"en":"ta";
+ $("ta").setAttribute("aria-pressed",lang==="ta");$("en").setAttribute("aria-pressed",lang==="en");
+ $("q").placeholder=t("ph");$("q").setAttribute("aria-label",t("ph"));
+ $("people").textContent=t("people");$("h1").textContent=t("list");$("h2").textContent=t("steps");$("hint").textContent=t("hint");
+ $("tiers").textContent="";["","B","L","D","S"].forEach(m=>{const b=el("button",m?meals(m):t("all"));b.type="button";b.setAttribute("aria-pressed",m===meal);b.onclick=()=>{meal=m;draw()};$("tiers").append(b)});
+ tiles();show();week();
+}
+$("ta").onclick=()=>{lang="ta";draw()};$("en").onclick=()=>{lang="en";draw()};
+$("q").oninput=()=>{const m=matches();if($("q").value.trim()&&m.length){d=m[0];show()}tiles()};
+$("n").onchange=()=>{n=Math.min(1500,Math.max(500,Math.round(+$("n").value)||500));show()};
+$("minus").onclick=()=>{n=Math.max(500,n-50);show()};$("plus").onclick=()=>{n=Math.min(1500,n+50);show()};
+$("ask").onclick=async()=>{
+ const dish=$("q").value.trim().slice(0,80);$("ask").disabled=true;$("status").textContent=t("wait");
+ try{
+  const r=await sample.json('Hostel food planner for a student in India. Dish: '+JSON.stringify(dish)+'. Reply with only JSON: {"ta":dish name in Tamil script,"en":dish name in English,"meals":"B","L","D" or a combination like "LD","items":[{"ta":name in Tamil script,"en":string,"emoji":one food emoji,"unit":"g"|"ml"|"pc","perPerson":number,"packSize":number,"packPrice":rupees}],"stepsTa":[Tamil script strings],"stepsEn":[English strings]}. packSize is the smallest common shop pack in the same unit. At most 6 steps. If it is not a food, reply {"items":[]}.');
+  const q={};
+  for(const x of r.items||[]){const a=+x.perPerson,s=+x.packSize,c=+x.packPrice;if(!x.en||!(a>0)||!(s>0)||!(c>=0))continue;const u=["g","ml","pc"].includes(x.unit)?x.unit:"g",k="c:"+x.en+u+s;I[k]=[String(x.ta||x.en),String(x.en),String(x.emoji||"🥘").slice(0,4),u,s,c];q[k]=a}
+  if(!Object.keys(q).length||!Array.isArray(r.stepsTa)||!Array.isArray(r.stepsEn))throw 0;
+  D.push([String(r.ta||dish),String(r.en||dish),"🥘",String(r.meals||"").replace(/[^BLDS]/g,""),q,r.stepsTa.map(String),r.stepsEn.map(String)]);
+  d=D.length-1;meal="";$("q").value="";draw();
+ }catch(e){$("status").textContent=t("fail")}
+ $("ask").disabled=false;
+};
+draw();
+(async()=>{sample=await window.claude?.use("sample")??null;tiles()})();
+</script>
+<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js");</script>
+</body>
+</html>
